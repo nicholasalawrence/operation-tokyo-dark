@@ -1,0 +1,624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tokyo Datacenter — Operations Status</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0e14;
+      --surface: #0f1520;
+      --border: #1e2d40;
+      --border-subtle: #162030;
+      --text-primary: #c9d1d9;
+      --text-secondary: #8b949e;
+      --text-muted: #484f58;
+      --accent-blue: #58a6ff;
+      --green: #3fb950;
+      --yellow: #d29922;
+      --red: #f85149;
+      --orange: #db6d28;
+      --mono: 'IBM Plex Mono', monospace;
+      --sans: 'IBM Plex Sans', sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text-primary);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    /* Subtle grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(88,166,255,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(88,166,255,0.03) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* Header */
+    header {
+      border-bottom: 1px solid var(--border);
+      padding: 20px 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 48px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .logo-icon {
+      width: 32px;
+      height: 32px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--surface);
+    }
+
+    .logo-icon svg { width: 16px; height: 16px; }
+
+    .logo-text {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      letter-spacing: 0.05em;
+    }
+
+    .logo-sub {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .header-meta {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: right;
+    }
+
+    .header-meta .ts {
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    /* Hero status banner */
+    .status-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 20px 24px;
+      margin-bottom: 40px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .status-banner.degraded {
+      border-color: var(--yellow);
+      background: rgba(210, 153, 34, 0.05);
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      position: relative;
+    }
+
+    .status-dot.green { background: var(--green); }
+    .status-dot.yellow {
+      background: var(--yellow);
+      box-shadow: 0 0 0 3px rgba(210,153,34,0.2);
+      animation: pulse-yellow 2s infinite;
+    }
+    .status-dot.red { background: var(--red); }
+
+    @keyframes pulse-yellow {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(210,153,34,0.2); }
+      50% { box-shadow: 0 0 0 6px rgba(210,153,34,0.1); }
+    }
+
+    .banner-text .title {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    .banner-text .sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .banner-timestamp {
+      margin-left: auto;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      text-align: right;
+    }
+
+    /* Section headers */
+    .section-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    /* Systems table */
+    .systems {
+      margin-bottom: 48px;
+    }
+
+    .system-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      gap: 16px;
+    }
+
+    .system-name {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--text-primary);
+      min-width: 220px;
+    }
+
+    .system-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      flex: 1;
+    }
+
+    .status-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 3px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+    }
+
+    .badge-operational {
+      background: rgba(63,185,80,0.1);
+      color: var(--green);
+      border: 1px solid rgba(63,185,80,0.2);
+    }
+
+    .badge-degraded {
+      background: rgba(210,153,34,0.1);
+      color: var(--yellow);
+      border: 1px solid rgba(210,153,34,0.3);
+    }
+
+    .badge-investigating {
+      background: rgba(248,81,73,0.08);
+      color: var(--red);
+      border: 1px solid rgba(248,81,73,0.2);
+    }
+
+    /* Incident log */
+    .incident-log {
+      margin-bottom: 48px;
+    }
+
+    .incident {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .incident.active {
+      border-color: var(--yellow);
+    }
+
+    .incident-header {
+      padding: 14px 18px;
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .incident-title {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-primary);
+      flex: 1;
+    }
+
+    .incident-time {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .incident-body {
+      padding: 14px 18px;
+    }
+
+    .incident-update {
+      display: flex;
+      gap: 14px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 12px;
+    }
+
+    .incident-update:last-child { border-bottom: none; }
+
+    .update-time {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      min-width: 80px;
+      padding-top: 1px;
+    }
+
+    .update-status {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding-top: 1px;
+      min-width: 90px;
+    }
+
+    .update-status.investigating { color: var(--red); }
+    .update-status.identified { color: var(--yellow); }
+    .update-status.monitoring { color: var(--accent-blue); }
+    .update-status.resolved { color: var(--green); }
+
+    .update-text { color: var(--text-secondary); line-height: 1.5; }
+
+    /* Power metrics */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 48px;
+    }
+
+    .metric-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 16px;
+    }
+
+    .metric-label {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .metric-value {
+      font-family: var(--mono);
+      font-size: 22px;
+      font-weight: 600;
+      color: var(--text-primary);
+      line-height: 1;
+    }
+
+    .metric-value.warn { color: var(--yellow); }
+    .metric-value.good { color: var(--green); }
+
+    .metric-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Footer */
+    footer {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 24px;
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Uptime bars */
+    .uptime-bars {
+      display: flex;
+      gap: 2px;
+      margin-top: 6px;
+    }
+
+    .uptime-bar {
+      width: 8px;
+      height: 24px;
+      border-radius: 2px;
+      background: rgba(63,185,80,0.4);
+    }
+
+    .uptime-bar.warn { background: rgba(210,153,34,0.6); }
+    .uptime-bar.down { background: rgba(248,81,73,0.5); }
+  </style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <rect x="1" y="1" width="6" height="6" rx="1" stroke="#58a6ff" stroke-width="1.2"/>
+          <rect x="9" y="1" width="6" height="6" rx="1" stroke="#58a6ff" stroke-width="1.2"/>
+          <rect x="1" y="9" width="6" height="6" rx="1" stroke="#8b949e" stroke-width="1.2"/>
+          <rect x="9" y="9" width="6" height="6" rx="1" stroke="#8b949e" stroke-width="1.2"/>
+        </svg>
+      </div>
+      <div>
+        <div class="logo-text">TOKYO DATACENTER</div>
+        <div class="logo-sub">TYO-DC-01 · Operations Status</div>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div class="ts" id="live-time">--</div>
+      <div>JST (UTC+9)</div>
+    </div>
+  </header>
+
+  <!-- Overall status -->
+  <div class="status-banner degraded">
+    <div class="status-dot yellow"></div>
+    <div class="banner-text">
+      <div class="title">Partial Service Disruption</div>
+      <div class="sub">Authentication services recovering following power event. Monitoring in progress.</div>
+    </div>
+    <div class="banner-timestamp">
+      Updated<br>03:18 JST
+    </div>
+  </div>
+
+  <!-- Systems -->
+  <div class="systems">
+    <div class="section-label">System Status</div>
+
+    <div class="system-row">
+      <div class="system-name">TYO-ASA-01</div>
+      <div class="system-desc">Primary APAC VPN Gateway / Cisco ASA 5516-X</div>
+      <div class="status-badge badge-operational">Operational</div>
+    </div>
+    <div class="system-row">
+      <div class="system-name">TYO-ASA-02</div>
+      <div class="system-desc">Secondary APAC VPN Gateway / Cisco ASA 5516-X</div>
+      <div class="status-badge badge-operational">Operational</div>
+    </div>
+    <div class="system-row">
+      <div class="system-name">APAC-AUTH-01</div>
+      <div class="system-desc">RADIUS Authentication Server — APAC Region</div>
+      <div class="status-badge badge-degraded">Degraded</div>
+    </div>
+    <div class="system-row">
+      <div class="system-name">APAC-AUTH-02</div>
+      <div class="system-desc">RADIUS Authentication Server — APAC Failover</div>
+      <div class="status-badge badge-operational">Operational</div>
+    </div>
+    <div class="system-row">
+      <div class="system-name">TYO-CORE-SW-01</div>
+      <div class="system-desc">Core Network Switch — Datacenter Fabric</div>
+      <div class="status-badge badge-operational">Operational</div>
+    </div>
+    <div class="system-row">
+      <div class="system-name">TYO-UPS-BANK-A</div>
+      <div class="system-desc">Primary UPS — Power Distribution Unit A</div>
+      <div class="status-badge badge-degraded">Recovering</div>
+    </div>
+    <div class="system-row">
+      <div class="system-name">TYO-UPS-BANK-B</div>
+      <div class="system-desc">Secondary UPS — Power Distribution Unit B</div>
+      <div class="status-badge badge-operational">Operational</div>
+    </div>
+    <div class="system-row">
+      <div class="system-name">Internet Transit — NTT</div>
+      <div class="system-desc">Upstream ISP — Primary BGP Peer</div>
+      <div class="status-badge badge-operational">Operational</div>
+    </div>
+    <div class="system-row">
+      <div class="system-name">Internet Transit — KDDI</div>
+      <div class="system-desc">Upstream ISP — Secondary BGP Peer</div>
+      <div class="status-badge badge-operational">Operational</div>
+    </div>
+  </div>
+
+  <!-- Power metrics -->
+  <div class="section-label">Power & Environment</div>
+  <div class="metrics-grid" style="margin-top:12px;">
+    <div class="metric-card">
+      <div class="metric-label">UPS Load</div>
+      <div class="metric-value warn">74%</div>
+      <div class="metric-sub">Normal &lt; 70% · Bank A compensating</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Generator Status</div>
+      <div class="metric-value good">STANDBY</div>
+      <div class="metric-sub">Auto-start armed · Last test: 2025-11-01</div>
+    </div>
+    <div class="metric-card">
+      <div class="metric-label">Ambient Temp</div>
+      <div class="metric-value good">21°C</div>
+      <div class="metric-sub">Within normal range · CRAC nominal</div>
+    </div>
+  </div>
+
+  <!-- Incident log -->
+  <div class="incident-log">
+    <div class="section-label">Incident Log</div>
+
+    <!-- Active incident -->
+    <div class="incident active">
+      <div class="incident-header">
+        <div class="status-dot yellow" style="margin-top:4px;flex-shrink:0;"></div>
+        <div>
+          <div class="incident-title">INC-TYO-2025-1114-001 — Power Cycling Event: UPS Bank A · Auth Service Impact</div>
+        </div>
+        <div class="incident-time">2025-11-14<br>02:34 JST</div>
+      </div>
+      <div class="incident-body">
+        <div class="incident-update">
+          <div class="update-time">03:18 JST</div>
+          <div class="update-status monitoring">Monitoring</div>
+          <div class="update-text">APAC-AUTH-01 RADIUS service restarted. Authentication tests passing for EMEA and AMER users. APAC region authentication still experiencing intermittent failures. Network Engineering investigating RADIUS cache state on TYO-ASA-01 and TYO-ASA-02. ETA for full resolution: 30 minutes.</div>
+        </div>
+        <div class="incident-update">
+          <div class="update-time">02:58 JST</div>
+          <div class="update-status identified">Identified</div>
+          <div class="update-text">Root cause identified as UPS Bank A power cycling event at 02:34 JST causing unplanned cold restart of APAC-AUTH-01. The RADIUS authentication service did not complete cache initialization before ASA nodes began sending authentication requests, resulting in failed VPN authentication for APAC-connected users. An estimated 847 users are affected. Remediation in progress.</div>
+        </div>
+        <div class="incident-update">
+          <div class="update-time">02:41 JST</div>
+          <div class="update-status investigating">Investigating</div>
+          <div class="update-text">NOC alerted to VPN authentication failures across APAC region. Reports indicate users in Japan, Australia, and Singapore unable to establish VPN connections. Error message: "Authentication failed. Please try again." Power monitoring shows anomaly on UPS Bank A. Datacenter ops and network engineering engaged.</div>
+        </div>
+        <div class="incident-update">
+          <div class="update-time">02:34 JST</div>
+          <div class="update-status investigating">Event Logged</div>
+          <div class="update-text">UPS Bank A power cycling event detected. Automatic transfer to UPS Bank B completed in 340ms. APAC-AUTH-01 underwent unplanned restart. Generator auto-start was not triggered (event duration below threshold). Assessment underway.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Resolved incident -->
+    <div class="incident">
+      <div class="incident-header">
+        <div class="status-dot green" style="margin-top:4px;flex-shrink:0;"></div>
+        <div>
+          <div class="incident-title">INC-TYO-2025-1101-003 — Scheduled Maintenance: Core Switch Firmware Update</div>
+        </div>
+        <div class="incident-time">2025-11-01<br>22:00 JST</div>
+      </div>
+      <div class="incident-body">
+        <div class="incident-update">
+          <div class="update-time">23:47 JST</div>
+          <div class="update-status resolved">Resolved</div>
+          <div class="update-text">TYO-CORE-SW-01 firmware update to 17.9.4a completed successfully. All services restored. Maintenance window closed.</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Uptime section -->
+  <div style="margin-bottom:48px;">
+    <div class="section-label">30-Day Uptime</div>
+    <div style="margin-top: 16px; display: flex; flex-direction: column; gap: 14px;">
+
+      <div style="display:flex; align-items:center; gap: 16px;">
+        <div style="font-family:var(--mono); font-size:12px; color:var(--text-secondary); min-width:180px;">TYO-ASA-01</div>
+        <div class="uptime-bars">
+          <!-- 30 bars, last one yellow for today's event -->
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+        </div>
+        <div style="font-family:var(--mono); font-size:11px; color: var(--green);">100.00%</div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap: 16px;">
+        <div style="font-family:var(--mono); font-size:12px; color:var(--text-secondary); min-width:180px;">APAC-AUTH-01</div>
+        <div class="uptime-bars">
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar warn"></div>
+        </div>
+        <div style="font-family:var(--mono); font-size:11px; color: var(--yellow);">99.72%</div>
+      </div>
+
+      <div style="display:flex; align-items:center; gap: 16px;">
+        <div style="font-family:var(--mono); font-size:12px; color:var(--text-secondary); min-width:180px;">TYO-UPS-BANK-A</div>
+        <div class="uptime-bars">
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div>
+          <div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar"></div><div class="uptime-bar down"></div><div class="uptime-bar warn"></div>
+        </div>
+        <div style="font-family:var(--mono); font-size:11px; color: var(--yellow);">99.31%</div>
+      </div>
+
+    </div>
+  </div>
+
+  <footer>
+    <div>TYO-DC-01 · Operated by Global Infrastructure · dcops@company.com</div>
+    <div>Page refreshes every 60s · Data as of <span id="footer-time">--</span> JST</div>
+  </footer>
+
+</div>
+
+<script>
+  function updateTime() {
+    const now = new Date();
+    const jst = new Date(now.getTime() + (9 * 60 * 60 * 1000));
+    const h = String(jst.getUTCHours()).padStart(2,'0');
+    const m = String(jst.getUTCMinutes()).padStart(2,'0');
+    const s = String(jst.getUTCSeconds()).padStart(2,'0');
+    const d = jst.toUTCString().slice(5,16);
+    document.getElementById('live-time').textContent = `${d} ${h}:${m}:${s}`;
+    document.getElementById('footer-time').textContent = `${h}:${m}`;
+  }
+  updateTime();
+  setInterval(updateTime, 1000);
+</script>
+</body>
+</html>
